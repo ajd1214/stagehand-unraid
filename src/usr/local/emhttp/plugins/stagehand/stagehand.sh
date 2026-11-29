@@ -27,7 +27,7 @@ done
 [ -z "$LC_ALL" ] && export LANG=C LC_ALL=C
 unset _l
 
-STAGEHAND_VERSION="2026.11.28e"
+STAGEHAND_VERSION="2026.11.28f"
 CMD="${1:-run}"; shift || true
 CFG=""
 while [ $# -gt 0 ]; do
@@ -893,6 +893,7 @@ stats_upkeep() {
   [ "$STATS" = "yes" ] || return 0
   mkdir -p "$STATS_DIR" 2>/dev/null || return 0
   [ -f "$STATS_DIR/.backfilled" ] || stats_backfill
+  [ -f "$STATS_DIR/.relabeled" ] || stats_relabel
   local hr=$(( NOW / 3600 * 3600 )) tmp="$TICKS.tmp.$$" keep=$(( NOW - STATS_KEEP_DAYS * 86400 ))
   if [ -s "$TICKS" ]; then
     awk -F'\t' -v OFS='\t' -v h="$hr" '$1 < h { k=int($1/3600)*3600 OFS $2 OFS $3; c[k, $4]++; ks[k]=1 }
@@ -929,6 +930,15 @@ stats_backfill() {
   cat "$EVENTS" 2>/dev/null >> "$EVENTS.bf.$$"
   sort -s -n -t $'\t' -k1,1 "$EVENTS.bf.$$" > "$EVENTS.tmp.$$" && mv -f "$EVENTS.tmp.$$" "$EVENTS" && touch "$STATS_DIR/.backfilled"
   rm -f "$EVENTS.bf.$$"
+}
+
+# Copies picked up from the log don't say why they were made. For files still on the pool, Stagehand's
+# list does (playing / next / sidecar): label those, and give them the share/rel path plays use. Runs once.
+stats_relabel() {
+  [ -s "$EVENTS" ] || { touch "$STATS_DIR/.relabeled"; return 0; }
+  awk -F'\t' -v OFS='\t' 'NR == FNR { if ($3 != "") { why[$3] = $7; sh[$3] = $2 } next }
+    $2 == "copy" && $8 == "backfill" && ($9 in why) { $8 = why[$9]; $9 = sh[$9] "/" $9 } { print }' \
+    "$ITEMS" "$EVENTS" > "$EVENTS.tmp.$$" && mv -f "$EVENTS.tmp.$$" "$EVENTS" && touch "$STATS_DIR/.relabeled"
 }
 
 ########## clean ##########

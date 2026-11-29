@@ -114,6 +114,19 @@ rm /boot/config/plugins/stagehand/DISABLE        # resume
 
 Turning Stagehand off never affects playback. Plex keeps reading whichever copy it has open, and Unraid serves the pool copy on the next open while it exists.
 
+## Stats tab
+
+Utilities > Stagehand > Stats shows what Stagehand has done, for the last 24 hours, 7, 30 or 90 days, a year or everything, grouped by hour, day, week or month:
+
+- Plays, how many started from the SSD, watch time read from the SSD vs array disks, data kept off the array, and plays whose array disk was asleep ("disk naps protected")
+- Copies made, live-switch time and success rate
+- Next-episode hit rate, episodes copied ahead but never watched, and the longest binge
+- A weekday-by-hour heatmap of watch time, top titles, most rewatched, and watch time per viewer
+- Copies per array disk, space Stagehand holds on the SSD over time, how long copies stayed and what happened at release
+- Warnings and errors by kind
+
+Stagehand records one short line per event in `<state folder>/stats/` (`events.tsv`, plus `ticks.tsv`/`hourly.tsv` for watch minutes, which the hourly clean run rolls up). The tab reads those files only when it is opened: no background work, no extra media-server calls, and nothing touches a disk. Settings: Keep stats, Stats per viewer, Keep stats for (days). On first use it picks up copies, switches, releases and warnings still in the current log.
+
 ## Logs and state
 
 - Log: `LOG_FILE` (default `/mnt/user/appdata/stagehand/stagehand.log`), rotated at `LOG_MAX_MB`. Also syslog with tag `stagehand`.

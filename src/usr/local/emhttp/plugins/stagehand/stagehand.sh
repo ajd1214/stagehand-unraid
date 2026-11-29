@@ -27,7 +27,7 @@ done
 [ -z "$LC_ALL" ] && export LANG=C LC_ALL=C
 unset _l
 
-STAGEHAND_VERSION="2026.11.21"
+STAGEHAND_VERSION="2026.11.28"
 CMD="${1:-run}"; shift || true
 CFG=""
 while [ $# -gt 0 ]; do
@@ -70,6 +70,7 @@ done
 unset _n
 : "${SCHEDULE:=no}" "${RUN_CRON:=* * * * *}" "${CLEAN_CRON:=17 * * * *}"
 : "${HEARTBEAT_MIN:=5}" "${HEARTBEAT_USERS:=no}"
+: "${STATS:=yes}" "${STATS_USERS:=yes}" "${STATS_KEEP_DAYS:=730}"
 : "${NEXT_EPISODE_REGEX:=[Ss][0-9]+[Ee][0-9]+}" "${COPY_SIDECARS:=yes}" "${SIDECAR_TYPES:=srt ass ssa sub idx vtt sup}"
 
 ITEMS="$STATE_DIR/items.tsv"     # pool_path  share  rel  size  copied_epoch  last_played_epoch  reason  array_mtime
@@ -92,6 +93,7 @@ log() {
     echo "$line" >> "$LOG_FILE"
   fi
   [ "$SYSLOG" = "yes" ] && logger -t stagehand -- "[$lvl] $*"
+  case "$lvl" in WARN|ERROR) local cat="${*%%:*}"; stat_ev "${lvl,,}" - - - 0 0 "${cat:0:60}" - ;; esac
   [ -t 1 ] && echo "$line"
   if [ "$lvl" = "ERROR" ] && [ "$NOTIFY" != "none" ]; then notify warning "Stagehand error" "$*"; fi
   if [ "$lvl" = "SWITCH" ] && [ "$NOTIFY" = "all" ]; then notify normal "Stagehand switch" "$*"; fi
@@ -337,7 +339,32 @@ share_pool_ok() {
 }
 
 ########## state ##########
+STATS_DIR="$STATE_DIR/stats"
+EVENTS="$STATS_DIR/events.tsv"   # epoch  type  user  server  disk  bytes  num  info  share/rel   (see stat_ev)
+TICKS="$STATS_DIR/ticks.tsv"     # epoch  user  server  pool|array|other   (one line per playing stream per run)
+HOURLY="$STATS_DIR/hourly.tsv"   # hour_epoch  user  server  pool_min  array_min  other_min   (ticks rolled up by clean)
 state_init() { mkdir -p "$STATE_DIR" && touch "$ITEMS" "$SEEN" "$ORPHANS" "$WARNED" "$NEXTCHK"; }
+
+########## stats ##########
+# One short line per event, read only by the Stats tab when it is opened. Nothing is recorded in dry run
+# except plays, watch minutes and warnings (those are real either way).
+#   play    user server disk(source, pool name or diskN) bytes nap(1 = its array disk was asleep) pool|array|other
+#   copy    -    -      diskN  bytes secs  playing|next|sidecar
+#   switch  -    -      -      0     ms    ok|fail|close
+#   release -    -      diskN  bytes held_secs  deleted|mover:<reason>:<played 0|1>
+#   pool    -    -      -      bytes_held count free_bytes
+#   warn / error  -  -  -  0  0  short category
+stat_clean() { local v="${1//$'\t'/ }"; v="${v//$'\n'/ }"; printf '%s' "${v:--}"; }
+stat_ev() {  # type user server disk bytes num info rel
+  [ "$STATS" = "yes" ] || return 0
+  mkdir -p "$STATS_DIR" 2>/dev/null || return 0
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$NOW" "$1" "$(stat_clean "$2")" "${3:--}" "${4:--}" "${5:-0}" "${6:-0}" \
+    "$(stat_clean "$7")" "$(stat_clean "$8")" >> "$EVENTS" 2>/dev/null
+}
+disk_asleep() {  # diskN : true when Unraid reports it spun down (reads emhttp's state file, never the disk)
+  awk -F'"' -v d="$1" '/^\[/{x=($0 ~ "\"" d "\"")} x && /^spundown=/{s=$2} END{exit !(s=="1")}' /var/local/emhttp/disks.ini 2>/dev/null
+}
+stats_user() { [ "$STATS_USERS" = "yes" ] && echo "$1" || echo "-"; }
 
 # Next-episode check for a playing title that is already on the pool: done at most once per
 # 6 hours, and skipped while the pool already holds a later file of that folder. Keeps a title
@@ -428,8 +455,8 @@ mkdirs_like() {  # create pool dirs for share/reldir, copying owner/mode from th
   return 0
 }
 
-copy_to_pool() {  # src dst share rel ; rsync writes a hidden temp file and renames when complete
-  local src="$1" dst="$2" share="$3" rel="$4" root bw=()
+copy_to_pool() {  # src dst share rel [reason] ; rsync writes a hidden temp file and renames when complete
+  local src="$1" dst="$2" share="$3" rel="$4" why="${5:-playing}" root bw=()
   root="${src%%/"$share"/*}"
   [ -d "/mnt/$POOL/$share" ] || { log ERROR "share folder /mnt/$POOL/$share does not exist"; return 1; }
   mkdirs_like "$share" "$(dirname "$rel")" "$root" || { log ERROR "mkdir failed for $rel"; return 1; }
@@ -440,6 +467,7 @@ copy_to_pool() {  # src dst share rel ; rsync writes a hidden temp file and rena
   t1=$(date +%s)
   if [ -f "$dst" ] && [ "$(stat -c %s "$dst")" = "$(stat -c %s "$src")" ]; then
     log COPY "$rel -> $POOL ($(( $(stat -c %s "$dst") / 1048576 )) MB in $((t1 - t0))s)"
+    stat_ev copy - - "${root#/mnt/}" "$(stat -c %s "$dst")" $((t1 - t0)) "$why" "$share/$rel"
     return 0
   fi
   log ERROR "copy failed or size mismatch: $rel"
@@ -480,9 +508,10 @@ switch_playback() {  # arr dst rel [quiet]
     any=1
     if [ $DRY -eq 1 ]; then log SWITCH "would $SWITCH_MODE shfs pid $pid fd $fd: $rel"; continue; fi
     if [ "$SWITCH_MODE" = "close" ]; then
-      gdb_close "$pid" "$fd" && log SWITCH "closed array file (player will reopen on $POOL): $rel"
+      gdb_close "$pid" "$fd" && { log SWITCH "closed array file (player will reopen on $POOL): $rel"; stat_ev switch - - - 0 0 close "$rel"; }
     elif gdb_switch "$pid" "$fd" "$dst"; then
-      log SWITCH "live-switched to $POOL in ${GDB_MS}ms: $rel"
+      log SWITCH "live-switched to $POOL in ${GDB_MS}ms: $rel"; stat_ev switch - - - 0 "$GDB_MS" ok "$rel"
+    else stat_ev switch - - - 0 "$GDB_MS" fail "$rel"
     fi
   done < <(shfs_fds_for "$arr")
   [ $any -eq 0 ] && [ "$quiet" -eq 0 ] && log INFO "no open array file to switch (already on $POOL or not open right now): $rel"
@@ -585,7 +614,7 @@ copy_sidecars() {  # share rel : subtitle files named like the video (Show.S01E0
     arr=$(array_copy "$share" "$dir/$f") || continue
     size=$(stat -c %s "$arr")
     if [ $DRY -eq 1 ]; then log COPY "would copy sidecar: $dir/$f"
-    else copy_to_pool "$arr" "$dst" "$share" "$dir/$f" && item_upsert "$dst" "$share" "$dir/$f" "$size" "$NOW" "$NOW" "sidecar" "$(stat -c %Y "$arr")"; fi
+    else copy_to_pool "$arr" "$dst" "$share" "$dir/$f" sidecar && item_upsert "$dst" "$share" "$dir/$f" "$size" "$NOW" "$NOW" "sidecar" "$(stat -c %Y "$arr")"; fi
   done < <(ls -1 "/mnt/user/$share/$dir" 2>/dev/null)
 }
 
@@ -626,7 +655,7 @@ copy_next_episodes() {  # share rel
     pool_has_room "$size" || { warn_once "room:$share/$dir" "not enough free space to copy more of: $dir"; break; }   # not retried every minute
     budget=$((budget - size))
     if [ $DRY -eq 1 ]; then log COPY "would copy episode $(( size / 1048576 )) MB: $dir/$f"
-    else copy_to_pool "$arr" "$dst" "$share" "$dir/$f" && item_upsert "$dst" "$share" "$dir/$f" "$size" "$NOW" "$NOW" "next" "$(stat -c %Y "$arr")" && copy_sidecars "$share" "$dir/$f"; fi
+    else copy_to_pool "$arr" "$dst" "$share" "$dir/$f" next && item_upsert "$dst" "$share" "$dir/$f" "$size" "$NOW" "$NOW" "next" "$(stat -c %Y "$arr")" && copy_sidecars "$share" "$dir/$f"; fi
   done <<< "$listing"
   return $rc
 }
@@ -809,6 +838,7 @@ record_serving() {  # all_sessions output
     else from=$(served_from "$host" "$opens"); where="${host#/mnt/user/}"; fi
     new+="${us:--}"$'\t'"$from"$'\t'"$n"$'\t'"$st"$'\t'"$where"$'\n'
   done <<< "$out"
+  stats_serving "$new"
   [ "$(printf '%s' "$new")" = "$(cat "$SERVING" 2>/dev/null)" ] || printf '%s' "$new" > "$SERVING"
   [ "${HEARTBEAT_MIN:-0}" -gt 0 ] 2>/dev/null || return 0
   [ $(( (NOW / 60) % HEARTBEAT_MIN )) -eq 0 ] || return 0
@@ -826,6 +856,76 @@ record_serving() {  # all_sessions output
   done <<< "$new"
 }
 
+# Stats from the now-serving list: a watch-minute tick per stream, and a play event when a stream starts.
+stats_serving() {  # new serving list (user from server state where)
+  [ "$STATS" = "yes" ] || return 0
+  local new="$1" us from n st where cls key old recent share rel dst item size disk nap ticks=""
+  [ -n "$new" ] || return 0
+  old=$(cat "$SERVING" 2>/dev/null)
+  recent=$(tail -n 300 "$EVENTS" 2>/dev/null | awk -F'\t' -v n="$NOW" '$2=="play" && n-$1 < 1800 {print $3 "\t" $4 "\t" $9}')
+  while IFS=$'\t' read -r us from n st where; do
+    [ -z "$from" ] || [ "$from" = "unmapped" ] && continue
+    IFS=$'\t' read -r share rel < <(split_share "/mnt/user/$where") || continue
+    in_list "$share" $SHARES || continue
+    case "$from" in "$POOL") cls=pool ;; disk*) cls=array ;; *) cls=other ;; esac
+    us=$(stats_user "$us")
+    ticks+="$NOW"$'\t'"$(stat_clean "$us")"$'\t'"$n"$'\t'"$cls"$'\n'
+    # new stream: not in the previous list, and no play of the same title by the same user in the last 30 minutes
+    key="$n"$'\t'"$where"
+    grep -qxF -- "$key" <<< "$(cut -f3,5 <<< "$old")" && continue
+    grep -qxF -- "$(stat_clean "$us")"$'\t'"$n"$'\t'"$where" <<< "$recent" && continue
+    dst=$(pool_path "$share" "$rel"); item=$(item_get "$dst"); nap=0; size=0; disk="$from"
+    if [ -n "$item" ] && [ -f "$dst" ]; then
+      [ "$cls" = "other" ] && cls=pool          # buffered or paused, but its copy is on the SSD
+      size=$(cut -f4 <<< "$item")
+      disk=$(tac "$EVENTS" 2>/dev/null | awk -F'\t' -v r="$where" '$2=="copy" && $9==r {print $5; exit}')
+      [ -n "$disk" ] && disk_asleep "$disk" && nap=1
+      disk="${disk:--}"
+    elif [ "$cls" = "array" ]; then size=$(stat -c %s "/mnt/user/$where" 2>/dev/null || echo 0)
+    fi
+    stat_ev play "$us" "$n" "$disk" "$size" "$nap" "$cls" "$where"
+  done <<< "$new"
+  [ -n "$ticks" ] && { mkdir -p "$STATS_DIR" && printf '%s' "$ticks" >> "$TICKS"; } 2>/dev/null
+}
+
+# Hourly upkeep from clean: roll finished hours of ticks into hourly totals, snapshot the pool, trim old data.
+stats_upkeep() {
+  [ "$STATS" = "yes" ] || return 0
+  mkdir -p "$STATS_DIR" 2>/dev/null || return 0
+  [ -s "$EVENTS" ] || stats_backfill
+  local hr=$(( NOW / 3600 * 3600 )) tmp="$TICKS.tmp.$$" keep=$(( NOW - STATS_KEEP_DAYS * 86400 ))
+  if [ -s "$TICKS" ]; then
+    awk -F'\t' -v OFS='\t' -v h="$hr" '$1 < h { k=int($1/3600)*3600 OFS $2 OFS $3; c[k, $4]++; ks[k]=1 }
+      END { for (k in ks) print k, c[k,"pool"]+0, c[k,"array"]+0, c[k,"other"]+0 }' "$TICKS" | sort -n >> "$HOURLY"
+    awk -F'\t' -v h="$hr" '$1 >= h' "$TICKS" > "$tmp" && mv -f "$tmp" "$TICKS"
+  fi
+  local bytes count free
+  read -r bytes count < <(awk -F'\t' '$1!="" {b+=$4; n++} END{printf "%.0f %d\n", b, n}' "$ITEMS")
+  free=$(df -B1 --output=avail "/mnt/$POOL" 2>/dev/null | tail -1 | tr -d ' ')
+  stat_ev pool - - - "$bytes" "$count" "${free:-0}" -
+  # once a day: drop data older than STATS_KEEP_DAYS
+  if [ $(( NOW / 3600 % 24 )) -eq 3 ]; then
+    for f in "$EVENTS" "$HOURLY"; do
+      [ -s "$f" ] && awk -F'\t' -v k="$keep" '$1 >= k' "$f" > "$f.tmp.$$" && mv -f "$f.tmp.$$" "$f"
+    done
+  fi
+}
+
+# First start of stats: pick up what the current log still holds (copies, switches, releases, warnings).
+stats_backfill() {
+  local f
+  for f in "$LOG_FILE.1" "$LOG_FILE"; do [ -f "$f" ] && cat "$f"; done | grep -v '\[dry\]' | awk -v OFS='\t' '
+    function ts(d, t,  c) { c = d " " t; gsub(/[-:]/, " ", c); return mktime(c) }
+    { e = ts($1, $2); lvl = $3; m = $0; sub(/^[^ ]+ [^ ]+ [^ ]+ /, "", m) }
+    lvl == "[COPY]" && match(m, / -> [^ ]+ \(([0-9]+) MB in ([0-9]+)s\)$/, a) {
+      r = substr(m, 1, RSTART - 1); print e, "copy", "-", "-", "-", a[1] * 1048576, a[2], "backfill", r; next }
+    lvl == "[SWITCH]" && match(m, /live-switched to [^ ]+ in ([0-9]+)ms: (.*)$/, a) { print e, "switch", "-", "-", "-", 0, a[1], "ok", a[2]; next }
+    lvl == "[RELEASE]" && match(m, /deleted pool copy \(array twin verified on \/mnt\/([^)]+)\): (.*)$/, a) {
+      print e, "release", "-", "-", a[1], 0, 0, "deleted", a[2]; next }
+    (lvl == "[WARN]" || lvl == "[ERROR]") { c = m; sub(/:.*/, "", c); print e, tolower(substr(lvl, 2, length(lvl) - 2)), "-", "-", "-", 0, 0, substr(c, 1, 60), "-" }
+  ' > "$EVENTS.tmp.$$" && mv -f "$EVENTS.tmp.$$" "$EVENTS"
+}
+
 ########## clean ##########
 remove_empty_dirs() {  # share reldir : rmdir upward while empty, stop at the share root
   local share="$1" d="$2"
@@ -837,7 +937,7 @@ remove_empty_dirs() {  # share reldir : rmdir upward while empty, stop at the sh
 
 cmd_clean() {  # [all] : "all" ignores keep time (release-all)
   local all="${1:-}" opens pool share rel size copied last reason hrs arr kept=0 rel_n=0 busy=0 mover=0
-  local why="expired" wake=0 waiting=0
+  local why="expired" wake=0 waiting=0 played
   [ "$all" = "all" ] && { why="release-all"; log INFO "release-all: releasing every pool copy now, ignoring keep time"; }
   { [ "$all" = "all" ] || array_hour_ok; } && wake=1
   [ $wake -eq 1 ] && check_orphans
@@ -849,27 +949,30 @@ cmd_clean() {  # [all] : "all" ignores keep time (release-all)
     if [ "$all" != "all" ] && [ $((NOW - last)) -lt $((hrs * 3600)) ]; then kept=$((kept + 1)); continue; fi
     [ $wake -eq 1 ] || { waiting=$((waiting + 1)); continue; }   # expired: released in ARRAY_WAKE_HOURS
     arr=$(array_copy "$share" "$rel")
+    played=0; { [ "$reason" = "playing" ] || [ $((last - copied)) -gt 120 ]; } && played=1
     if [ -z "$arr" ]; then
       log WARN "$why but no array copy, keeping file and releasing it to the mover: $rel"
-      [ $DRY -eq 0 ] && item_drop "$pool"; mover=$((mover + 1)); continue
+      [ $DRY -eq 0 ] && { item_drop "$pool"; stat_ev release - - - "$size" $((NOW - copied)) "mover:$reason:$played" "$share/$rel"; }; mover=$((mover + 1)); continue
     fi
     if [ "$(stat -c %s "$pool")" != "$(stat -c %s "$arr")" ]; then
       log WARN "$why but pool and array sizes differ, keeping file and releasing it to the mover: $rel"
-      [ $DRY -eq 0 ] && item_drop "$pool"; mover=$((mover + 1)); continue
+      [ $DRY -eq 0 ] && { item_drop "$pool"; stat_ev release - - - "$size" $((NOW - copied)) "mover:$reason:$played" "$share/$rel"; }; mover=$((mover + 1)); continue
     fi
     if [ "$RELEASE_VERIFY" = "cmp" ] && ! cmp -s "$pool" "$arr"; then
       log WARN "$why but content differs from array copy, keeping file and releasing it to the mover: $rel"
-      [ $DRY -eq 0 ] && item_drop "$pool"; mover=$((mover + 1)); continue
+      [ $DRY -eq 0 ] && { item_drop "$pool"; stat_ev release - - - "$size" $((NOW - copied)) "mover:$reason:$played" "$share/$rel"; }; mover=$((mover + 1)); continue
     fi
     if grep -qxF -- "$pool" <<< "$opens"; then log INFO "$why but open right now, retry later: $rel"; busy=$((busy + 1)); continue; fi
     if [ $DRY -eq 1 ]; then log RELEASE "would delete pool copy (array twin verified on ${arr%%/"$share"/*}): $rel"
     else
-      rm -f -- "$pool" && { log RELEASE "deleted pool copy (array twin verified on ${arr%%/"$share"/*}): $rel"; rel_n=$((rel_n + 1)); }
+      rm -f -- "$pool" && { log RELEASE "deleted pool copy (array twin verified on ${arr%%/"$share"/*}): $rel"; rel_n=$((rel_n + 1))
+        local ad="${arr%%/"$share"/*}"; stat_ev release - - "${ad#/mnt/}" "$size" $((NOW - copied)) "deleted:$reason:$played" "$share/$rel"; }
       [ "$CLEAN_EMPTY_DIRS" = "yes" ] && remove_empty_dirs "$share" "$(dirname "$rel")"
       item_drop "$pool"
     fi
   done < <(cat "$ITEMS")
   [ $wake -eq 1 ] && process_orphans
+  stats_upkeep
   if [ "$all" = "all" ]; then
     log INFO "release-all done: released=$rel_n in-use=$busy left-for-mover=$mover"
     echo "release-all done: released=$rel_n in-use (retry later)=$busy left on the pool for the mover=$mover"

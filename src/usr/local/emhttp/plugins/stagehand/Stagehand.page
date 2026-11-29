@@ -139,6 +139,11 @@ $sections = [
     ['HEARTBEAT_MIN', 'Now-playing log interval (minutes)', 'text', 'While something plays, log one PLAYING line per stream every this many minutes, saying whether it is read from the SSD pool or an array disk. 0 = off. Uses what each run already knows: no extra media-server calls, never wakes a disk.'],
     ['HEARTBEAT_USERS', 'Show user names', 'yesno', 'Include media-server user names in PLAYING lines and under Now playing on this page.'],
   ],
+  'Stats' => [
+    ['STATS', 'Keep stats', 'yesno', 'Record plays, watch minutes, copies, switches and releases for the Stats tab: one short line per event in the state folder (well under 1 MB a month for a typical home). Read only when the Stats tab is opened.'],
+    ['STATS_USERS', 'Stats per viewer', 'yesno', 'Record which media-server user played what, for the By viewer chart. No = totals only (existing records keep their names until they age out).'],
+    ['STATS_KEEP_DAYS', 'Keep stats for (days)', 'text', 'Older records are dropped once a day.'],
+  ],
   'Advanced' => [
     ['SOURCE_ROOTS', 'Where originals live', 'text', 'auto = the array disks (/mnt/disk1, /mnt/disk2 ...). Only change for unusual setups: space-separated folders.'],
     ['ALLOW_OTHER_POOL', 'Allow a pool the share does not use', 'yesno', 'Experimental. Unraid may keep reading the original instead of the copy after playback restarts.'],

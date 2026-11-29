@@ -27,7 +27,7 @@ done
 [ -z "$LC_ALL" ] && export LANG=C LC_ALL=C
 unset _l
 
-STAGEHAND_VERSION="2026.11.28c"
+STAGEHAND_VERSION="2026.11.28d"
 CMD="${1:-run}"; shift || true
 CFG=""
 while [ $# -gt 0 ]; do
@@ -892,7 +892,7 @@ stats_serving() {  # new serving list (user from server state where)
 stats_upkeep() {
   [ "$STATS" = "yes" ] || return 0
   mkdir -p "$STATS_DIR" 2>/dev/null || return 0
-  [ -s "$EVENTS" ] || stats_backfill
+  [ -f "$STATS_DIR/.backfilled" ] || stats_backfill
   local hr=$(( NOW / 3600 * 3600 )) tmp="$TICKS.tmp.$$" keep=$(( NOW - STATS_KEEP_DAYS * 86400 ))
   if [ -s "$TICKS" ]; then
     awk -F'\t' -v OFS='\t' -v h="$hr" '$1 < h { k=int($1/3600)*3600 OFS $2 OFS $3; c[k, $4]++; ks[k]=1 }
@@ -911,19 +911,24 @@ stats_upkeep() {
   fi
 }
 
-# First start of stats: pick up what the current log still holds (copies, switches, releases, warnings).
+# First start of stats: pick up what the current log still holds (copies, switches, releases, warnings)
+# from before the first recorded event, merged in time order. Runs once (marker file).
 stats_backfill() {
-  local f
-  for f in "$LOG_FILE.1" "$LOG_FILE"; do [ -f "$f" ] && cat "$f"; done | grep -v '\[dry\]' | awk -v OFS='\t' '
+  local f first
+  first=$(head -n 1 "$EVENTS" 2>/dev/null | cut -f1); first="${first:-$NOW}"
+  for f in "$LOG_FILE.1" "$LOG_FILE"; do [ -f "$f" ] && cat "$f"; done | grep -v '\[dry\]' | awk -v OFS='\t' -v first="$first" '
     function ts(d, t,  c) { c = d " " t; gsub(/[-:]/, " ", c); return mktime(c) }
-    { e = ts($1, $2); lvl = $3; m = $0; sub(/^[^ ]+ [^ ]+ [^ ]+ /, "", m) }
+    { e = ts($1, $2); lvl = $3; m = $0; sub(/^[^ ]+ [^ ]+ [^ ]+ /, "", m); if (e >= first) next }
     lvl == "[COPY]" && match(m, / -> [^ ]+ \(([0-9]+) MB in ([0-9]+)s\)$/, a) {
       r = substr(m, 1, RSTART - 1); print e, "copy", "-", "-", "-", a[1] * 1048576, a[2], "backfill", r; next }
     lvl == "[SWITCH]" && match(m, /live-switched to [^ ]+ in ([0-9]+)ms: (.*)$/, a) { print e, "switch", "-", "-", "-", 0, a[1], "ok", a[2]; next }
     lvl == "[RELEASE]" && match(m, /deleted pool copy \(array twin verified on \/mnt\/([^)]+)\): (.*)$/, a) {
       print e, "release", "-", "-", a[1], 0, 0, "deleted", a[2]; next }
     (lvl == "[WARN]" || lvl == "[ERROR]") { c = m; sub(/:.*/, "", c); print e, tolower(substr(lvl, 2, length(lvl) - 2)), "-", "-", "-", 0, 0, substr(c, 1, 60), "-" }
-  ' > "$EVENTS.tmp.$$" && mv -f "$EVENTS.tmp.$$" "$EVENTS"
+  ' > "$EVENTS.bf.$$"
+  cat "$EVENTS" 2>/dev/null >> "$EVENTS.bf.$$"
+  sort -s -n -t $'\t' -k1,1 "$EVENTS.bf.$$" > "$EVENTS.tmp.$$" && mv -f "$EVENTS.tmp.$$" "$EVENTS" && touch "$STATS_DIR/.backfilled"
+  rm -f "$EVENTS.bf.$$"
 }
 
 ########## clean ##########

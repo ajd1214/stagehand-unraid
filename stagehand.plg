@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "stagehand">
 <!ENTITY author    "ajd1214">
-<!ENTITY version   "2026.11.28c">
+<!ENTITY version   "2026.11.28d">
 <!ENTITY launch    "Utilities/Stagehand">
 <!ENTITY gitURL    "https://raw.githubusercontent.com/ajd1214/stagehand-unraid/main">
 <!ENTITY pluginURL "&gitURL;/stagehand.plg">
 <!ENTITY plgPATH   "/boot/config/plugins/&name;">
 <!ENTITY emhttp    "/usr/local/emhttp/plugins/&name;">
-<!ENTITY pkgSHA    "b2fba78be0dfe36026a507e4b6d9bfe6d60fd57be19069f1cb741fee9539425e">
+<!ENTITY pkgSHA    "d5f43f93ea284ed002f62042b3442f09296b5101f586d83aa2eb5ef14d852219">
 <!ENTITY gdbPKG    "gdb-15.2-x86_64-3">
 <!ENTITY gdbSHA    "88f0417bb73d1fc6c0f6a955f0ff6b3667a17698162ba0340079c1cf9628c4a1">
 ]>
@@ -21,6 +21,8 @@
         min="7.0.0">
 
 <CHANGES>
+###2026.11.28d
+- Stats: the one-time pickup of history from the log now runs even when plays were recorded before the first hourly run (it was skipped then). Only log lines older than the first recorded event are added, so nothing is counted twice
 ###2026.11.28c
 - Stats tab polish: empty charts say "none in this range", the SSD space chart shows its first reading, "1 episode" wording, page width capped on very wide screens
 ###2026.11.28b

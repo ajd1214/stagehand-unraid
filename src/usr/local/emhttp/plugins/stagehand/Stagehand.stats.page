@@ -84,13 +84,13 @@ function shs_rows($rows, $color = '#3b82c4') {
 $shs_c = ['SSD' => '#2fa36b', 'Array disk' => '#e08a2e', 'Other' => '#8a8f98'];
 $shs_lab = $shs_S['bucket_labels'];
 $shs_T = $shs_S['tiles'];
-$shs_q = fn($r, $b) => '?range=' . $r . '&by=' . $b;
+$shs_q = fn($r, $b) => "location.search='range=$r&by=$b'";   // not a link: Unraid treats ?query links as external
 ?>
 <style>
 #shs{--shs-line:rgba(127,127,127,.25)}
 #shs .shs-bar{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:4px 0 12px}
-#shs .shs-bar a{padding:2px 9px;border-radius:12px;border:1px solid var(--shs-line);text-decoration:none;color:inherit;font-size:.92em}
-#shs .shs-bar a.on{background:#2fa36b;border-color:#2fa36b;color:#fff}
+#shs .shs-bar .shs-btn{cursor:pointer;display:inline-block;padding:2px 9px;border-radius:12px;border:1px solid var(--shs-line);text-decoration:none;color:inherit;font-size:.92em}
+#shs .shs-bar .shs-btn.on{background:#2fa36b;border-color:#2fa36b;color:#fff}
 #shs .shs-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px}
 #shs .shs-tile{border:1px solid var(--shs-line);border-radius:6px;padding:10px 12px}
 #shs .shs-tile b{display:block;font-size:1.7em;line-height:1.2;font-weight:600}
@@ -129,11 +129,11 @@ $shs_q = fn($r, $b) => '?range=' . $r . '&by=' . $b;
 <div class="shs-bar">
   <span>Range
   <?php foreach (['24h' => '24 h', '7d' => '7 days', '30d' => '30 days', '90d' => '90 days', '1y' => 'Year', 'all' => 'All'] as $k => $t): ?>
-    <a class="<?= $shs_S['range'] === $k ? 'on' : '' ?>" href="<?=$shs_q($k, 'auto')?>"><?=$t?></a>
+    <span role="button" class="shs-btn <?= $shs_S['range'] === $k ? 'on' : '' ?>" onclick="<?=$shs_q($k, 'auto')?>"><?=$t?></span>
   <?php endforeach; ?></span>
   <span>Group by
   <?php foreach (['hour', 'day', 'week', 'month'] as $b): ?>
-    <a class="<?= $shs_S['by'] === $b ? 'on' : '' ?>" href="<?=$shs_q($shs_S['range'], $b)?>"><?=ucfirst($b)?></a>
+    <span role="button" class="shs-btn <?= $shs_S['by'] === $b ? 'on' : '' ?>" onclick="<?=$shs_q($shs_S['range'], $b)?>"><?=ucfirst($b)?></span>
   <?php endforeach; ?></span>
 </div>
 

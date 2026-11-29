@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "stagehand">
 <!ENTITY author    "ajd1214">
-<!ENTITY version   "2026.11.28">
+<!ENTITY version   "2026.11.28a">
 <!ENTITY launch    "Utilities/Stagehand">
 <!ENTITY gitURL    "https://raw.githubusercontent.com/ajd1214/stagehand-unraid/main">
 <!ENTITY pluginURL "&gitURL;/stagehand.plg">
 <!ENTITY plgPATH   "/boot/config/plugins/&name;">
 <!ENTITY emhttp    "/usr/local/emhttp/plugins/&name;">
-<!ENTITY pkgSHA    "b316bdb4b987652718b506fd63b0b1c6a43bf8c9c14ed94fc874b80ba1edabea">
+<!ENTITY pkgSHA    "0b00831aabf8700a1f4f09d83b32505b1c1ea21101b1e72bb41665a8979ecc50">
 <!ENTITY gdbPKG    "gdb-15.2-x86_64-3">
 <!ENTITY gdbSHA    "88f0417bb73d1fc6c0f6a955f0ff6b3667a17698162ba0340079c1cf9628c4a1">
 ]>
@@ -21,6 +21,8 @@
         min="7.0.0">
 
 <CHANGES>
+###2026.11.28a
+- Stats tab: range and group-by buttons no longer trigger Unraid's "External Link" warning
 ###2026.11.28
 - New Stats tab: plays and watch time from the SSD vs array disks, data kept off the array, disk naps protected, copies, live-switch speed, next-episode hit rate, longest binge, weekday-by-hour heatmap, top titles, most rewatched, per viewer, per array disk, SSD space over time, how long copies stay, release outcomes, warnings and errors. Range 24 h to all, grouped by hour, day, week or month
 - Stats are small TSV files in the state folder (stats/), read only when the tab is opened; settings Keep stats, Stats per viewer, Keep stats for (days)

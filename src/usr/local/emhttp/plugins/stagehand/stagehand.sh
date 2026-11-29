@@ -27,7 +27,7 @@ done
 [ -z "$LC_ALL" ] && export LANG=C LC_ALL=C
 unset _l
 
-STAGEHAND_VERSION="2026.11.28"
+STAGEHAND_VERSION="2026.11.28a"
 CMD="${1:-run}"; shift || true
 CFG=""
 while [ $# -gt 0 ]; do

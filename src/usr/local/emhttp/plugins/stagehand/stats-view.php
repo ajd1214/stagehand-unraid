@@ -33,7 +33,8 @@ function shs_bars($series, $colors, $labels, $fmt, $h = 150) {
   if (!$n) return '<div class="shs-none">no data</div>';
   $tot = array_fill(0, $n, 0); $vals = [];
   foreach ($names as $k) { $vals[$k] = array_values($series[$k]); foreach ($vals[$k] as $i => $v) $tot[$i] += $v; }
-  $max = max($tot) ?: 1; $W = 1000; $bw = $W / $n; $gap = $n > 60 ? 0 : min(4, $bw * 0.2);
+  if (!array_sum($tot)) return '<div class="shs-none">none in this range</div>';
+  $max = max($tot); $W = 1000; $bw = $W / $n; $gap = $n > 60 ? 0 : min(4, $bw * 0.2);
   $o = "<svg class='shs-svg' viewBox='0 0 $W $h' preserveAspectRatio='none' style='height:{$h}px'>";
   foreach ([0.5, 1] as $g) { $y = $h - $g * $h; $o .= "<line x1='0' x2='$W' y1='$y' y2='$y' class='shs-grid'/>"; }
   for ($i = 0; $i < $n; $i++) {
@@ -57,6 +58,7 @@ function shs_area($vals, $labels, $fmt, $color, $h = 130) {
   foreach ($v as $i => $x) { if ($x === null) $x = $last; if ($x === null) continue; $last = $x; $pts[] = round($i * $dx, 1) . ',' . round($h - $x / $max * $h, 1); }
   $o = "<svg class='shs-svg' viewBox='0 0 $W $h' preserveAspectRatio='none' style='height:{$h}px'>";
   foreach ([0.5, 1] as $g) { $y = $h - $g * $h; $o .= "<line x1='0' x2='$W' y1='$y' y2='$y' class='shs-grid'/>"; }
+  if (count($pts) === 1) { $y = explode(',', $pts[0])[1]; $pts = ["0,$y", "$W,$y"]; }
   if ($pts) {
     $first = explode(',', $pts[0])[0]; $lastx = explode(',', end($pts))[0];
     $o .= "<polygon points='$first,$h " . implode(' ', $pts) . " $lastx,$h' fill='$color' opacity='.25'/><polyline points='" . implode(' ', $pts) . "' fill='none' stroke='$color' stroke-width='2' vector-effect='non-scaling-stroke'/>";
@@ -82,7 +84,7 @@ $shs_T = $shs_S['tiles'];
 $shs_q = fn($r, $b) => "location.search='range=$r&by=$b'";   // not a link: Unraid treats ?query links as external
 ?>
 <style>
-#shs{--shs-line:rgba(127,127,127,.25)}
+#shs{--shs-line:rgba(127,127,127,.25);max-width:1800px}
 #shs .shs-bar{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:4px 0 12px}
 #shs .shs-bar .shs-btn{cursor:pointer;display:inline-block;padding:2px 9px;border-radius:12px;border:1px solid var(--shs-line);text-decoration:none;color:inherit;font-size:.92em}
 #shs .shs-bar .shs-btn.on{background:#2fa36b;border-color:#2fa36b;color:#fff}
@@ -169,7 +171,7 @@ $shs_q = fn($r, $b) => "location.search='range=$r&by=$b'";   // not a link: Unra
 <tr><td>Copied ahead</td><td><?=shs_n($shs_S['prefetch']['copied'])?></td></tr>
 <tr><td>Watched later</td><td><?=shs_n($shs_S['prefetch']['played'])?> (<?=shs_pct($shs_S['prefetch']['rate'])?>)</td></tr>
 <tr><td>Released without being watched</td><td><?=shs_n($shs_S['prefetch']['wasted'])?> (<?=shs_gb($shs_S['prefetch']['wasted_gb'])?>)</td></tr>
-<tr><td>Longest binge</td><td><?php if ($shs_S['binge']): $b = $shs_S['binge']; ?><b><?=$b['n']?> episodes</b> of <?=shs_h($b['show'])?><?= $shs_users && $b['u'] !== '-' ? ' by ' . shs_h($b['u']) : '' ?>, <?=date('M j', $b['start'])?><?= date('Ymd', $b['start']) !== date('Ymd', $b['last']) ? '–' . date('M j', $b['last']) : '' ?><?php else: ?>–<?php endif; ?></td></tr>
+<tr><td>Longest binge</td><td><?php if ($shs_S['binge']): $b = $shs_S['binge']; ?><b><?=shs_pl($b['n'], 'episode')?></b> of <?=shs_h($b['show'])?><?= $shs_users && $b['u'] !== '-' ? ' by ' . shs_h($b['u']) : '' ?>, <?=date('M j', $b['start'])?><?= date('Ymd', $b['start']) !== date('Ymd', $b['last']) ? '–' . date('M j', $b['last']) : '' ?><?php else: ?>–<?php endif; ?></td></tr>
 </table></div>
 
 <div class="shs-card"><h4>Most rewatched<small>same episode or movie on different days</small></h4>

@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "stagehand">
 <!ENTITY author    "ajd1214">
-<!ENTITY version   "2026.11.28a">
+<!ENTITY version   "2026.11.28b">
 <!ENTITY launch    "Utilities/Stagehand">
 <!ENTITY gitURL    "https://raw.githubusercontent.com/ajd1214/stagehand-unraid/main">
 <!ENTITY pluginURL "&gitURL;/stagehand.plg">
 <!ENTITY plgPATH   "/boot/config/plugins/&name;">
 <!ENTITY emhttp    "/usr/local/emhttp/plugins/&name;">
-<!ENTITY pkgSHA    "0b00831aabf8700a1f4f09d83b32505b1c1ea21101b1e72bb41665a8979ecc50">
+<!ENTITY pkgSHA    "967617acb9e46931db430f8697cfc94fa3510432de66b3729da73f683a8bee2d">
 <!ENTITY gdbPKG    "gdb-15.2-x86_64-3">
 <!ENTITY gdbSHA    "88f0417bb73d1fc6c0f6a955f0ff6b3667a17698162ba0340079c1cf9628c4a1">
 ]>
@@ -21,6 +21,8 @@
         min="7.0.0">
 
 <CHANGES>
+###2026.11.28b
+- Stats tab: auto-refresh every minute, only while the browser tab is visible and the Stats tab is the one shown (checkbox to turn it off, remembered per browser). Refreshes just the stats section, not the whole page
 ###2026.11.28a
 - Stats tab: range and group-by buttons no longer trigger Unraid's "External Link" warning
 ###2026.11.28

@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "stagehand">
 <!ENTITY author    "ajd1214">
-<!ENTITY version   "2026.11.28d">
+<!ENTITY version   "2026.11.28e">
 <!ENTITY launch    "Utilities/Stagehand">
 <!ENTITY gitURL    "https://raw.githubusercontent.com/ajd1214/stagehand-unraid/main">
 <!ENTITY pluginURL "&gitURL;/stagehand.plg">
 <!ENTITY plgPATH   "/boot/config/plugins/&name;">
 <!ENTITY emhttp    "/usr/local/emhttp/plugins/&name;">
-<!ENTITY pkgSHA    "d5f43f93ea284ed002f62042b3442f09296b5101f586d83aa2eb5ef14d852219">
+<!ENTITY pkgSHA    "287481b5d5247f45193395039efa3097ad46ac5608b44db84dd9448c0e77f8be">
 <!ENTITY gdbPKG    "gdb-15.2-x86_64-3">
 <!ENTITY gdbSHA    "88f0417bb73d1fc6c0f6a955f0ff6b3667a17698162ba0340079c1cf9628c4a1">
 ]>
@@ -21,6 +21,8 @@
         min="7.0.0">
 
 <CHANGES>
+###2026.11.28e
+- Stats tab uses the full window width: cards flow into as many columns as fit (4 on a 2560 px screen, 2 on a laptop, 1 on a phone), and the tiles stretch to fill their row
 ###2026.11.28d
 - Stats: the one-time pickup of history from the log now runs even when plays were recorded before the first hourly run (it was skipped then). Only log lines older than the first recorded event are added, so nothing is counted twice
 ###2026.11.28c

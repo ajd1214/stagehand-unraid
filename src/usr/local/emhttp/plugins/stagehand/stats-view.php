@@ -84,16 +84,16 @@ $shs_T = $shs_S['tiles'];
 $shs_q = fn($r, $b) => "location.search='range=$r&by=$b'";   // not a link: Unraid treats ?query links as external
 ?>
 <style>
-#shs{--shs-line:rgba(127,127,127,.25);max-width:1800px}
+#shs{--shs-line:rgba(127,127,127,.25)}
 #shs .shs-bar{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:4px 0 12px}
 #shs .shs-bar .shs-btn{cursor:pointer;display:inline-block;padding:2px 9px;border-radius:12px;border:1px solid var(--shs-line);text-decoration:none;color:inherit;font-size:.92em}
 #shs .shs-bar .shs-btn.on{background:#2fa36b;border-color:#2fa36b;color:#fff}
-#shs .shs-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+#shs .shs-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
 #shs .shs-tile{border:1px solid var(--shs-line);border-radius:6px;padding:10px 12px}
 #shs .shs-tile b{display:block;font-size:1.7em;line-height:1.2;font-weight:600}
 #shs .shs-tile span{opacity:.75;font-size:.9em}
 #shs .shs-tile small{display:block;opacity:.6;font-size:.8em;margin-top:2px}
-#shs .shs-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:14px 24px}
+#shs .shs-grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr));gap:14px 24px}
 #shs .shs-card{margin-bottom:14px}
 #shs .shs-card h4{margin:6px 0 6px;font-size:1em;font-weight:600}
 #shs .shs-card h4 small{font-weight:400;opacity:.65;margin-left:6px}
@@ -152,7 +152,7 @@ $shs_q = fn($r, $b) => "location.search='range=$r&by=$b'";   // not a link: Unra
 
 <div class="shs-card"><h4>Watch time<small>minutes of playback, by where it was read from</small></h4>
 <div class="shs-legend"><i style="background:<?=$shs_c['SSD']?>"></i>SSD<i style="background:<?=$shs_c['Array disk']?>"></i>Array disk<i style="background:<?=$shs_c['Other']?>"></i>Not read right then (buffered, paused)</div>
-<?=shs_bars(['SSD' => $shs_S['watch']['pool'], 'Array disk' => $shs_S['watch']['array'], 'Other' => $shs_S['watch']['other']], $shs_c, $shs_lab, fn($v) => shs_hrs($v))?></div>
+<?=shs_bars(['SSD' => $shs_S['watch']['pool'], 'Array disk' => $shs_S['watch']['array'], 'Other' => $shs_S['watch']['other']], $shs_c, $shs_lab, fn($v) => shs_hrs($v))?>
 
 <div class="shs-grid2">
 <div class="shs-card"><h4>Plays<small>where each play started</small></h4>
@@ -163,9 +163,8 @@ $shs_q = fn($r, $b) => "location.search='range=$r&by=$b'";   // not a link: Unra
 <div class="shs-heat"><div class="lab"></div><?php for ($h = 0; $h < 24; $h++): ?><div class="lab"><?= $h % 3 === 0 ? $h : '' ?></div><?php endfor; ?>
 <?php foreach ($shs_days as $d => $dn): ?><div class="lab"><?=$dn?></div><?php for ($h = 0; $h < 24; $h++): $v = $shs_S['heat'][$d][$h]; ?>
 <div title="<?=$dn?> <?=sprintf('%02d:00', $h)?> · <?=shs_hrs($v)?>" style="background:<?=$shs_c['SSD']?>;opacity:<?= $v ? round(0.15 + 0.85 * $v / $shs_hmax, 2) : 0.06 ?>"></div><?php endfor; endforeach; ?></div></div>
-</div>
 
-<div class="shs-grid2">
+
 <div class="shs-card"><h4>Next episodes<small>copied ahead while the one before played</small></h4>
 <table class="shs-t">
 <tr><td>Copied ahead</td><td><?=shs_n($shs_S['prefetch']['copied'])?></td></tr>
@@ -176,26 +175,23 @@ $shs_q = fn($r, $b) => "location.search='range=$r&by=$b'";   // not a link: Unra
 
 <div class="shs-card"><h4>Most rewatched<small>same episode or movie on different days</small></h4>
 <?=shs_rows(array_map(fn($k, $v) => [$k, $v, "$v days"], array_keys($shs_S['rewatch']), $shs_S['rewatch']), '#9b6bd1')?></div>
-</div>
 
-<div class="shs-grid2">
+
 <div class="shs-card"><h4>Top titles<small>plays · solid part started from the SSD</small></h4>
 <?=shs_rows(array_map(fn($k, $v) => [$k, $v['n'], shs_pl($v['n'], 'play'), $v['n'] ? $v['ssd'] / $v['n'] : 0], array_keys($shs_S['top']), $shs_S['top']), $shs_c['SSD'])?></div>
 
 <div class="shs-card"><h4>By viewer<small>watch time · solid part read from the SSD</small></h4>
 <?php if (!$shs_users && count($shs_S['viewers']) <= 1): ?><div class="shs-none">Stats per viewer is set to No in the settings.</div>
 <?php else: echo shs_rows(array_map(fn($u, $v) => [$u === '-' ? '(unknown)' : $u, max(1, array_sum($v['min'])), shs_hrs(array_sum($v['min'])) . ' · ' . shs_pl($v['plays'], 'play'), array_sum($v['min']) ? $v['min'][0] / array_sum($v['min']) : 0], array_keys($shs_S['viewers']), $shs_S['viewers']), '#3b82c4'); endif; ?></div>
-</div>
 
-<div class="shs-grid2">
+
 <div class="shs-card"><h4>Array disks<small>copies made from each disk · plays it slept through</small></h4>
 <?=shs_rows(array_map(fn($d, $v) => [$d, $v['copies'], ($v['copies'] == 1 ? '1 copy' : number_format($v['copies']) . ' copies') . ' · ' . shs_gb($v['gb']) . ' · ' . shs_pl($v['naps'], 'nap')], array_keys($shs_S['disks']), $shs_S['disks']), $shs_c['Array disk'])?></div>
 
 <div class="shs-card"><h4>Space Stagehand holds on the SSD<small><?php if ($shs_S['pool_now']): $p = $shs_S['pool_now']; ?>now <?=shs_gb($p['bytes'] / 1e9)?> in <?=number_format($p['count'])?> files · <?=shs_gb($p['free'] / 1e9)?> free on the pool<?php endif; ?></small></h4>
 <?=shs_area($shs_S['held'], $shs_lab, fn($v) => shs_gb($v), '#3b82c4')?></div>
-</div>
 
-<div class="shs-grid2">
+
 <div class="shs-card"><h4>How long copies stayed<small><?=shs_n($shs_S['releases'])?> released in this range</small></h4>
 <?=shs_rows(array_map(fn($k, $v) => [$k, $v, number_format($v)], array_keys($shs_S['held_hist']), $shs_S['held_hist']), '#3b82c4')?></div>
 <div class="shs-card"><h4>What happened at release</h4>

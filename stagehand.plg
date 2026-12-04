@@ -2,13 +2,13 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "stagehand">
 <!ENTITY author    "ajd1214">
-<!ENTITY version   "2026.11.28f">
+<!ENTITY version   "2026.12.04">
 <!ENTITY launch    "Utilities/Stagehand">
 <!ENTITY gitURL    "https://raw.githubusercontent.com/ajd1214/stagehand-unraid/main">
 <!ENTITY pluginURL "&gitURL;/stagehand.plg">
 <!ENTITY plgPATH   "/boot/config/plugins/&name;">
 <!ENTITY emhttp    "/usr/local/emhttp/plugins/&name;">
-<!ENTITY pkgSHA    "8e3df0d697d88f18c198aef6d5ec6215a2ddcace53aac4cbee70b87806d453e1">
+<!ENTITY pkgSHA    "7c6deb9c4ee51492a8a06b41e7af486f6bb05f89fe034d9ea1d9f16a5d80be42">
 <!ENTITY gdbPKG    "gdb-15.2-x86_64-3">
 <!ENTITY gdbSHA    "88f0417bb73d1fc6c0f6a955f0ff6b3667a17698162ba0340079c1cf9628c4a1">
 ]>
@@ -21,6 +21,9 @@
         min="7.0.0">
 
 <CHANGES>
+###2026.12.04
+- Stats: warnings and errors keep their reason (e.g. "pool not healthy, not copying: I/O errors on sda ...", "server 1 (plex): connection refused"); file paths are still left out so the table groups by kind. Applies to new records
+- Stats: subtitle files no longer count in release outcomes or how long copies stayed (they were always "never played"); the Copied tile shows videos and subtitles separately
 ###2026.11.28f
 - Stats: copies picked up from the log are labeled playing / next episode / subtitle when the file is still on the SSD (Stagehand's own list records why it was copied), so they count in Copied ahead. Runs once at the next hourly clean
 ###2026.11.28e

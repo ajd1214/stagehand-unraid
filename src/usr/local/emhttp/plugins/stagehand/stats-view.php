@@ -145,7 +145,7 @@ $shs_q = fn($r, $b) => "location.search='range=$r&by=$b'";   // not a link: Unra
   <div class="shs-tile"><span>Watch time from the SSD</span><b><?=shs_pct($shs_T['ssd_share'])?></b><small><?=shs_hrs($shs_S['minutes'][0])?> SSD · <?=shs_hrs($shs_S['minutes'][1])?> array</small></div>
   <div class="shs-tile"><span>Kept off the array</span><b><?=shs_gb($shs_T['gb_off_array'])?></b><small>size of files played from the SSD (est.)</small></div>
   <div class="shs-tile"><span>Disk naps protected</span><b><?=shs_n($shs_T['naps'])?></b><small>plays whose array disk was asleep</small></div>
-  <div class="shs-tile"><span>Copied to the SSD</span><b><?=shs_gb($shs_T['gb_copied'])?></b><small><?=shs_pl($shs_T['copies'], 'file')?></small></div>
+  <div class="shs-tile"><span>Copied to the SSD</span><b><?=shs_gb($shs_T['gb_copied'])?></b><small><?=shs_pl($shs_T['copies'] - $shs_T['sidecars'], 'file')?><?= $shs_T['sidecars'] ? ' + ' . shs_pl($shs_T['sidecars'], 'subtitle') : '' ?></small></div>
   <div class="shs-tile"><span>Live switch</span><b><?= $shs_T['switch_ms'] === null ? '–' : shs_n($shs_T['switch_ms']) . ' ms' ?></b><small><?=$shs_T['switches'] == 1 ? '1 switch' : number_format($shs_T['switches']) . ' switches'?> · <?=shs_pct($shs_T['switch_ok'])?> worked</small></div>
   <div class="shs-tile"><span>Next-episode hit rate</span><b><?=shs_pct($shs_S['prefetch']['rate'])?></b><small><?=shs_n($shs_S['prefetch']['played'])?> of <?=shs_n($shs_S['prefetch']['copied'])?> copied ahead were watched</small></div>
 </div>
@@ -192,7 +192,7 @@ $shs_q = fn($r, $b) => "location.search='range=$r&by=$b'";   // not a link: Unra
 <?=shs_area($shs_S['held'], $shs_lab, fn($v) => shs_gb($v), '#3b82c4')?></div>
 
 
-<div class="shs-card"><h4>How long copies stayed<small><?=shs_n($shs_S['releases'])?> released in this range</small></h4>
+<div class="shs-card"><h4>How long copies stayed<small><?=shs_n($shs_S['releases'])?> videos released in this range (subtitles not counted)</small></h4>
 <?=shs_rows(array_map(fn($k, $v) => [$k, $v, number_format($v)], array_keys($shs_S['held_hist']), $shs_S['held_hist']), '#3b82c4')?></div>
 <div class="shs-card"><h4>What happened at release</h4>
 <?=shs_rows(array_map(fn($k, $v) => [$k, $v, number_format($v)], array_keys($shs_S['release_out']), $shs_S['release_out']), '#5aa6a6')?></div>

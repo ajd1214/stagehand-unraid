@@ -136,6 +136,7 @@ function shs_compute($dir, $r, $by, $now = null) {
         'naps' => array_sum(array_column($plays, 'nap')),
         'copies' => count($copies),
         'gb_copied' => array_sum(array_column($copies, 'bytes')) / 1e9,
+        'sidecars' => count(array_filter($copies, fn($c) => $c['why'] === 'sidecar')),
         'switch_ms' => $ok ? array_sum(array_column($ok, 'ms')) / count($ok) : null,
         'switch_ok' => $switch ? count(array_filter($switch, fn($s) => $s['ok'] !== 'fail')) / count($switch) : null,
         'switches' => count($switch),
@@ -213,13 +214,14 @@ function shs_compute($dir, $r, $by, $now = null) {
     $hist = ['< 6 h' => 0, '6–24 h' => 0, '1–3 days' => 0, '3–7 days' => 0, '7+ days' => 0];
     $out = ['Released, had been played' => 0, 'Released, never played' => 0, 'Handed to the mover' => 0];
     foreach ($rel as $x) {
+        if (str_contains($x['info'], ':sidecar:')) continue;   // subtitles follow their video; never "played"
         $h = $x['held'] / 3600;
         $hist[$h < 6 ? '< 6 h' : ($h < 24 ? '6–24 h' : ($h < 72 ? '1–3 days' : ($h < 168 ? '3–7 days' : '7+ days')))]++;
         if (str_starts_with($x['info'], 'mover')) $out['Handed to the mover']++;
         elseif (str_ends_with($x['info'], ':0')) $out['Released, never played']++;
         else $out['Released, had been played']++;
     }
-    $S['held_hist'] = $hist; $S['release_out'] = $out; $S['releases'] = count($rel);
+    $S['held_hist'] = $hist; $S['release_out'] = $out; $S['releases'] = array_sum($out);
 
     // health: counts by category, per bucket
     $cats = [];

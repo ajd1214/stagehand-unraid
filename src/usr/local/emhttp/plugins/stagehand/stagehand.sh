@@ -27,7 +27,7 @@ done
 [ -z "$LC_ALL" ] && export LANG=C LC_ALL=C
 unset _l
 
-STAGEHAND_VERSION="2026.11.28f"
+STAGEHAND_VERSION="2026.12.04"
 CMD="${1:-run}"; shift || true
 CFG=""
 while [ $# -gt 0 ]; do
@@ -93,7 +93,7 @@ log() {
     echo "$line" >> "$LOG_FILE"
   fi
   [ "$SYSLOG" = "yes" ] && logger -t stagehand -- "[$lvl] $*"
-  case "$lvl" in WARN|ERROR) local cat="${*%%:*}"; stat_ev "${lvl,,}" - - - 0 0 "${cat:0:60}" - ;; esac
+  case "$lvl" in WARN|ERROR) stat_ev "${lvl,,}" - - - 0 0 "$(stat_cat "$*")" - ;; esac
   [ -t 1 ] && echo "$line"
   if [ "$lvl" = "ERROR" ] && [ "$NOTIFY" != "none" ]; then notify warning "Stagehand error" "$*"; fi
   if [ "$lvl" = "SWITCH" ] && [ "$NOTIFY" = "all" ]; then notify normal "Stagehand switch" "$*"; fi
@@ -363,6 +363,12 @@ stat_ev() {  # type user server disk bytes num info rel
 }
 disk_asleep() {  # diskN : true when Unraid reports it spun down (reads emhttp's state file, never the disk)
   awk -F'"' -v d="$1" '/^\[/{x=($0 ~ "\"" d "\"")} x && /^spundown=/{s=$2} END{exit !(s=="1")}' /var/local/emhttp/disks.ini 2>/dev/null
+}
+stat_cat() {  # "what: detail" -> keep the detail unless it is a file path (paths make every line unique)
+  local m="$1" head="${1%%: *}" tail
+  [ "$head" = "$m" ] && { printf '%s' "${m:0:90}"; return; }
+  tail="${m#*: }"
+  case "$tail" in */*/*|*.mkv|*.mp4|*.avi|*.m4v|*.srt|*.ass|*.sub) printf '%s' "${head:0:90}" ;; *) local c="$head: $tail"; printf '%s' "${c:0:90}" ;; esac
 }
 stats_user() { [ "$STATS_USERS" = "yes" ] && echo "$1" || echo "-"; }
 
@@ -925,7 +931,8 @@ stats_backfill() {
     lvl == "[SWITCH]" && match(m, /live-switched to [^ ]+ in ([0-9]+)ms: (.*)$/, a) { print e, "switch", "-", "-", "-", 0, a[1], "ok", a[2]; next }
     lvl == "[RELEASE]" && match(m, /deleted pool copy \(array twin verified on \/mnt\/([^)]+)\): (.*)$/, a) {
       print e, "release", "-", "-", a[1], 0, 0, "deleted", a[2]; next }
-    (lvl == "[WARN]" || lvl == "[ERROR]") { c = m; sub(/:.*/, "", c); print e, tolower(substr(lvl, 2, length(lvl) - 2)), "-", "-", "-", 0, 0, substr(c, 1, 60), "-" }
+    (lvl == "[WARN]" || lvl == "[ERROR]") { c = m; t = ""; if (index(m, ": ")) { c = substr(m, 1, index(m, ": ") - 1); t = substr(m, index(m, ": ") + 2) }
+      if (t != "" && t !~ /\/.*\/|\.(mkv|mp4|avi|m4v|srt|ass|sub)$/) c = c ": " t; print e, tolower(substr(lvl, 2, length(lvl) - 2)), "-", "-", "-", 0, 0, substr(c, 1, 90), "-" }
   ' > "$EVENTS.bf.$$"
   cat "$EVENTS" 2>/dev/null >> "$EVENTS.bf.$$"
   sort -s -n -t $'\t' -k1,1 "$EVENTS.bf.$$" > "$EVENTS.tmp.$$" && mv -f "$EVENTS.tmp.$$" "$EVENTS" && touch "$STATS_DIR/.backfilled"
